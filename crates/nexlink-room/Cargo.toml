@@ -1,0 +1,20 @@
+[package]
+name = "nexlink-room"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+os-keyring = ["nexlink-security/os-keyring"]
+
+[dependencies]
+chrono.workspace = true
+nexlink-protocol.workspace = true
+nexlink-security = { path = "../nexlink-security", default-features = false }
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true

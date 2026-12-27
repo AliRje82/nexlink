@@ -1,0 +1,34 @@
+[package]
+name = "nexlink-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+nexlink-network.workspace = true
+nexlink-protocol.workspace = true
+nexlink-room.workspace = true
+nexlink-security.workspace = true
+nexlink-tunnel.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+nexlink-server = { path = "../../apps/nexlink-server" }
+sqlx.workspace = true

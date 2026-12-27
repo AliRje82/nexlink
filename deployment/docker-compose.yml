@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nexlink}
+      POSTGRES_USER: ${POSTGRES_USER:-nexlink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - nexlink_internal
+    # PostgreSQL port 5432 is intentionally NOT published to the host or public internet.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexlink} -d ${POSTGRES_DB:-nexlink}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NEXLINK_BIND_ADDR: "0.0.0.0:8080"
+      NEXLINK_PUBLIC_URL: ${NEXLINK_PUBLIC_URL:?NEXLINK_PUBLIC_URL must be set in .env}
+      DATABASE_URL: postgres://${POSTGRES_USER:-nexlink}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nexlink}
+      TURN_REALM: ${TURN_REALM:-nexlink.local}
+      TURN_URLS: ${TURN_URLS:-turn:localhost:3478?transport=udp}
+      STUN_URLS: ${STUN_URLS:-stun:localhost:3478}
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET:?TURN_SHARED_SECRET must be set in .env}
+      TURN_CREDENTIAL_TTL_SECONDS: ${TURN_CREDENTIAL_TTL_SECONDS:-600}
+      INVITATION_TTL_SECONDS: ${INVITATION_TTL_SECONDS:-3600}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-86400}
+      AUTH_CHALLENGE_TTL_SECONDS: ${AUTH_CHALLENGE_TTL_SECONDS:-120}
+      ROOM_DEFAULT_TTL_SECONDS: ${ROOM_DEFAULT_TTL_SECONDS:-86400}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      RUST_LOG: ${RUST_LOG:-info,nexlink_server=debug,tower_http=info}
+    networks:
+      - nexlink_internal
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+  coturn:
+    image: coturn/coturn:4.6-alpine
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf.example:/etc/coturn/turnserver.conf:ro
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--realm=${TURN_REALM:-nexlink.local}"
+      - "--static-auth-secret=${TURN_SHARED_SECRET}"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 3478 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+
+  reverse-proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      NEXLINK_DOMAIN: ${NEXLINK_DOMAIN:?NEXLINK_DOMAIN must be set in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set in .env}
+    volumes:
+      - ./reverse-proxy/Caddyfile.example:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - nexlink_internal
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  nexlink_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,32 @@
+# Rust build & release artifacts
+/target
+/dist
+Cargo.lock.bak
+**/*.rs.bk
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Local data / logs / state
+/data
+/logs
+*.log
+*.db
+*.sqlite
+nexlink-state*.json
+nexlink-device*.json
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

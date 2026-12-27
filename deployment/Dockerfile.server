@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+
+FROM rust:1.98-slim-bookworm AS builder
+
+WORKDIR /src
+
+# Copy manifests first for better dependency layer caching
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates/nexlink-protocol/Cargo.toml crates/nexlink-protocol/
+COPY crates/nexlink-security/Cargo.toml crates/nexlink-security/
+COPY crates/nexlink-room/Cargo.toml crates/nexlink-room/
+COPY crates/nexlink-tunnel/Cargo.toml crates/nexlink-tunnel/
+COPY crates/nexlink-network/Cargo.toml crates/nexlink-network/
+COPY crates/nexlink-core/Cargo.toml crates/nexlink-core/
+COPY apps/nexlink-server/Cargo.toml apps/nexlink-server/
+COPY apps/nexlink-desktop/Cargo.toml apps/nexlink-desktop/
+
+# Copy sources & migrations
+COPY crates ./crates
+COPY apps ./apps
+COPY migrations ./migrations
+
+# Build only the server binary (avoids GUI/X11/Wayland dependencies in the container image)
+RUN cargo build --release --locked -p nexlink-server
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home nexlink
+
+COPY --from=builder /src/target/release/nexlink-server /usr/local/bin/nexlink-server
+
+USER 10001:10001
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/nexlink-server"]
