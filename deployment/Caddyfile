@@ -1,0 +1,26 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$NEXLINK_DOMAIN} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Caddy 2 automatically handles HTTP/1.1 WebSocket upgrades (including /api/v1/signaling),
+	# Authorization headers, and X-Forwarded-Proto.
+	reverse_proxy api:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
